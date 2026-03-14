@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stiffness Copilot: An Impedance Policy for Contact-Rich Teleoperation</title>
+    <meta name="description" content="Stiffness Copilot: A vision-based impedance policy for shared-control teleoperation that automatically adjusts robot stiffness during contact-rich manipulation tasks.">
+
+    <!-- Favicon (inline SVG to avoid 404) -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Chart.js for time series -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Three.js for 3D visualization (ES Module) -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+    <!-- Header Section -->
+    <section class="page-header">
+        <div class="container">
+            <h1 class="page-title">Stiffness Copilot: An Impedance Policy for Contact-Rich Teleoperation</h1>
+
+            <!-- Authors -->
+            <div class="authors-row">
+                <div class="author-block">
+                    <figure class="author-avatar">
+                        <a href="https://yepw.github.io/">
+                            <img src="static/image/authors/Yeping.jpg" alt="Yeping Wang" loading="lazy" width="100" height="100">
+                        </a>
+                    </figure>
+                    <span class="author-name"><a href="https://yepw.github.io/">Yeping Wang</a><sup>1,2</sup></span>
+                </div>
+                <div class="author-block">
+                    <figure class="author-avatar">
+                        <a href="https://zhengtongxu.github.io/website/">
+                            <img src="static/image/authors/Zhengtong.jpg" alt="Zhengtong Xu" loading="lazy" width="100" height="100">
+                        </a>
+                    </figure>
+                    <span class="author-name"><a href="https://zhengtongxu.github.io/website/">Zhengtong Xu</a><sup>1,3</sup></span>
+                </div>
+                <div class="author-block">
+                    <figure class="author-avatar">
+                        <a href="https://pornthep.com/">
+                            <img src="static/image/authors/Jom.jpg" alt="Pornthep Preechayasomboon" loading="lazy" width="100" height="100">
+                        </a>
+                    </figure>
+                    <span class="author-name"><a href="https://pornthep.com/">Pornthep Preechayasomboon</a><sup>1</sup></span>
+                </div>
+                <div class="author-block">
+                    <figure class="author-avatar">
+                        <a href="https://babbatem.github.io/">
+                            <img src="static/image/authors/Ben.jpeg" alt="Ben Abbatematteo" loading="lazy" width="100" height="100">
+                        </a>
+                    </figure>
+                    <span class="author-name"><a href="https://babbatem.github.io/">Ben Abbatematteo</a><sup>1</sup></span>
+                </div>
+                <div class="author-block">
+                    <figure class="author-avatar">
+                        <a href="https://www.linkedin.com/in/amirhossein-memar/">
+                            <img src="static/image/authors/Amir.jpg" alt="Amirhossein H. Memar" loading="lazy" width="100" height="100">
+                        </a>
+                    </figure>
+                    <span class="author-name"><a href="https://www.linkedin.com/in/amirhossein-memar/">Amirhossein H. Memar</a><sup>1</sup></span>
+                </div>
+                <div class="author-block">
+                    <figure class="author-avatar">
+                        <a href="https://www.ncolonnese.com/">
+                            <img src="static/image/authors/Nick.jpg" alt="Nicholas Colonnese" loading="lazy" width="100" height="100">
+                        </a>
+                    </figure>
+                    <span class="author-name"><a href="https://www.ncolonnese.com/">Nicholas Colonnese</a><sup>1</sup></span>
+                </div>
+                <div class="author-block">
+                    <figure class="author-avatar">
+                        <a href="https://www.linkedin.com/in/sonny-chan-448bba5/">
+                            <img src="static/image/authors/Sonny.jpg" alt="Sonny Chan" loading="lazy" width="100" height="100">
+                        </a>
+                    </figure>
+                    <span class="author-name"><a href="https://www.linkedin.com/in/sonny-chan-448bba5/">Sonny Chan</a><sup>1</sup></span>
+                </div>
+            </div>
+            <div class="affiliations">
+                <span class="affiliation"><sup>1</sup>Meta Reality Labs Research</span>
+                <span class="affiliation"><sup>2</sup>University of Wisconsin–Madison</span>
+                <span class="affiliation"><sup>3</sup>Purdue University</span>
+            </div>
+            <p class="internship-note">This work was conducted during internships at Meta Reality Labs Research.</p>
+
+            <div class="header-buttons">
+                <a href="#abstract" class="btn">
+                    <i class="fas fa-file-alt"></i> Abstract
+                </a>
+                <a href="#visualizations" class="btn">
+                    <i class="fas fa-eye"></i> Visualizations
+                </a>
+                <a href="#" class="btn">
+                    <i class="fas fa-file-pdf"></i> Paper
+                </a>
+            </div>
+
+            <!-- Teaser Figure -->
+            <div class="teaser-figure">
+                <img src="static/figures/teaser.png" alt="Stiffness Copilot overview">
+                <p class="teaser-caption">We present <strong>Stiffness Copilot</strong>, a policy that adjusts the robot impedance for contact-rich tasks. <strong>(A)</strong> Stiffness Copilot enables a shared-control teleoperation paradigm in which the human operator commands the robot pose while a vision-based policy adjusts the robot impedance. <strong>(B)</strong> To train Stiffness Copilot, we collect contact forces in simulation, from which we infer stiffness supervision. The policy is trained on simulated wrist-camera images and deployed zero-shot on real wrist-camera images.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Abstract Section -->
+    <section id="abstract" class="section">
+        <div class="container">
+            <h2 class="section-title">Abstract</h2>
+            <div class="abstract-content">
+                <p>
+                    In teleoperation of contact-rich manipulation tasks, selecting robot impedance is critical but difficult.
+                    The robot must be <strong>compliant</strong> to avoid damaging the environment, but <strong>stiff</strong> to remain
+                    responsive and to apply force when needed.
+                </p>
+                <p>
+                    In this paper, we present <strong>Stiffness Copilot</strong>, a vision-based policy for shared-control
+                    teleoperation in which the operator commands robot pose and the policy adjusts robot impedance online.
+                </p>
+                <p>
+                    To train Stiffness Copilot, we first infer <em>direction-dependent stiffness matrices</em> in simulation
+                    using privileged contact information. We then use these matrices to supervise a lightweight vision policy
+                    that predicts robot stiffness from wrist-camera images and transfers <strong>zero-shot</strong> to real images at runtime.
+                </p>
+                <p>
+                    In a human-subject study, Stiffness Copilot achieved safety comparable to using a constant low stiffness
+                    while matching the efficiency of using a constant high stiffness.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Visualizations Section -->
+    <section id="visualizations" class="section">
+        <div class="container">
+            <h2 class="section-title">Interactive Visualizations</h2>
+            <p class="section-description">
+                We conducted a within-participants human-subject study on three contact-rich tasks.
+                Each participant teleoperated the robot under three impedance conditions.
+                The visualizations below show synchronized camera views, predicted stiffness (as an ellipsoid), and measured contact force.
+            </p>
+
+            <!-- Experiment Selector -->
+            <div class="visualization-tabs">
+                <div class="tab-row">
+                    <span class="tab-label">Condition:</span>
+                    <button class="tab-btn active" data-condition="copilot">Stiffness Copilot (Ours)</button>
+                    <button class="tab-btn" data-condition="low">Low Stiffness (Baseline 1)</button>
+                    <button class="tab-btn" data-condition="high">High Stiffness (Baseline 2)</button>
+                </div>
+                <p class="condition-description" id="condition-description">Stiffness Copilot adjusts the robot stiffness based on visual context. The ellipsoid below visualizes the predicted stiffness.</p>
+                <div class="tab-row">
+                    <span class="tab-label">Task:</span>
+                    <button class="tab-btn active" data-task="vase">Vase Wiping</button>
+                    <button class="tab-btn" data-task="peg">Peg-in-Hole</button>
+                    <button class="tab-btn" data-task="cabinet">Cabinet Door Opening</button>
+                </div>
+                <p class="experiment-summary" id="experiment-summary"><strong>Stiffness Copilot in Vase Wiping:</strong> The robot remained compliant perpendicular to the contact surface.</p>
+            </div>
+
+            <!-- Visualization Player -->
+            <div class="viz-player" id="viz-player">
+                <!-- Single Row: All panels side by side -->
+                <div class="viz-row viz-row-main">
+                    <!-- Third Person Camera 2 (cropped left 1/3) -->
+                    <div class="viz-panel viz-panel-cropped">
+                        <div class="viz-panel-header">
+                            <i class="fas fa-video"></i> Teleoperator
+                        </div>
+                        <div class="viz-panel-content">
+                            <div class="video-crop-wrapper">
+                                <video id="viz-video-third2" muted playsinline preload="auto">
+                                    <source src="static/videos/variable_vase_third2.mp4" type="video/mp4">
+                                </video>
+                            </div>
+                            <div class="video-placeholder">
+                                <i class="fas fa-video"></i>
+                                <p>Third Person 2</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Third Person Camera 1 -->
+                    <div class="viz-panel">
+                        <div class="viz-panel-header">
+                            <i class="fas fa-video"></i> Robot
+                        </div>
+                        <div class="viz-panel-content">
+                            <video id="viz-video-third1" muted playsinline preload="auto">
+                                <source src="static/videos/variable_vase_third1.mp4" type="video/mp4">
+                            </video>
+                            <div class="video-placeholder">
+                                <i class="fas fa-video"></i>
+                                <p>Third Person 1</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3D World View -->
+                    <div class="viz-panel viz-panel-3d">
+                        <div class="viz-panel-header">
+                            <i class="fas fa-cube"></i> Wrist Camera & Stiffness
+                            <span class="viz-panel-hint">Drag to rotate</span>
+                        </div>
+                        <div class="viz-panel-content">
+                            <div id="viz-3d-container"></div>
+                            <div class="viz-panel-note">A longer ellipsoid axis indicates greater stiffness along that direction.</div>
+                        </div>
+                    </div>
+
+                    <!-- Force Chart -->
+                    <div class="viz-panel viz-panel-chart">
+                        <div class="viz-panel-header">
+                            <i class="fas fa-chart-line"></i> Force Over Time
+                        </div>
+                        <div class="viz-panel-content">
+                            <canvas id="viz-force-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Timeline Control Bar -->
+                <div class="viz-timeline-bar">
+                    <div class="viz-controls-left">
+                        <button id="viz-play-btn" class="viz-btn" title="Play/Pause (Space)">
+                            <i class="fas fa-play"></i>
+                        </button>
+                        <button id="viz-restart-btn" class="viz-btn" title="Restart">
+                            <i class="fas fa-redo"></i>
+                        </button>
+                        <span class="viz-time" id="viz-time-display">0:00.0 / 0:00.0</span>
+                    </div>
+
+                    <div class="viz-timeline-wrapper">
+                        <div class="viz-timeline" id="viz-timeline">
+                            <div class="viz-timeline-track"></div>
+                            <div class="viz-timeline-progress" id="viz-timeline-progress"></div>
+                            <div class="viz-timeline-handle" id="viz-timeline-handle"></div>
+                        </div>
+                    </div>
+
+                    <div class="viz-controls-right">
+                        <label class="viz-speed-control">
+                            <span>Speed:</span>
+                            <select id="viz-speed">
+                                <option value="0.25">0.25x</option>
+                                <option value="0.5">0.5x</option>
+                                <option value="1" selected>1x</option>
+                                <option value="1.5">1.5x</option>
+                                <option value="2">2x</option>
+                            </select>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="viz-instructions">
+                <p><i class="fas fa-info-circle"></i> <strong>Controls:</strong>
+                Press <kbd>Space</kbd> to play/pause. Drag the timeline handle to scrub.
+                Drag the 3D view to rotate, scroll to zoom.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Citation Section -->
+    <section id="citation" class="section section-alt">
+        <div class="container">
+            <h2 class="section-title">Citation</h2>
+            <div class="citation-box">
+                <pre><code>@article{wang2026stiffnesscopilot,
+  title={Stiffness Copilot: An Impedance Policy for Contact-Rich Teleoperation},
+  author={Yeping Wang and Zhengtong Xu and Pornthep Preechayasomboon and Ben Abbatematteo and Amirhossein H. Memar and Nicholas Colonnese and Sonny Chan},
+  year={2026}
+}</code></pre>
+                <button class="copy-btn" onclick="copyBibtex()">
+                    <i class="fas fa-copy"></i> Copy BibTeX
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2026 Stiffness Copilot. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <!-- Visualization Player Script (ES Module) -->
+    <script type="module" src="js/viz-player.js"></script>
+
+    <script>
+        // Smooth scroll for anchor links
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth' });
+                }
+            });
+        });
+
+        // Copy BibTeX function
+        function copyBibtex() {
+            const bibtex = document.querySelector('.citation-box code').textContent;
+            navigator.clipboard.writeText(bibtex).then(() => {
+                const btn = document.querySelector('.copy-btn');
+                btn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+                setTimeout(() => {
+                    btn.innerHTML = '<i class="fas fa-copy"></i> Copy BibTeX';
+                }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>
