@@ -80,23 +80,24 @@ class VizPlayer {
                     }
                 });
 
-                video.addEventListener('error', () => {
-                    const panel = video.closest('.viz-panel-content');
-                    const placeholder = panel && panel.querySelector('.video-placeholder');
-                    if (placeholder) placeholder.style.display = 'flex';
-                });
-
                 video.addEventListener('canplay', () => {
                     const panel = video.closest('.viz-panel-content');
                     const placeholder = panel && panel.querySelector('.video-placeholder');
                     if (placeholder) placeholder.style.display = 'none';
 
-                    // If the player is already playing, start this video too
-                    if (this.isPlaying) {
-                        video.currentTime = this.currentTime;
+                    // If the player is already playing, start this video too.
+                    // Don't set video.currentTime here — the seek drops readyState
+                    // and causes a canplay/waiting loop. syncVideosToTime() handles drift.
+                    if (this.isPlaying && video.paused) {
                         video.playbackRate = this.playbackRate;
                         video.play().catch(() => {});
                     }
+                });
+
+                video.addEventListener('error', () => {
+                    const panel = video.closest('.viz-panel-content');
+                    const placeholder = panel && panel.querySelector('.video-placeholder');
+                    if (placeholder) placeholder.style.display = 'flex';
                 });
             }
         });
@@ -199,45 +200,21 @@ class VizPlayer {
         this.lastTime = performance.now();
         this.playBtn.innerHTML = '<i class="fas fa-pause"></i>';
 
-        // Try to play all videos; for those not ready yet, wait for canplay
-        Object.values(this.videos).forEach(video => {
+        // Attempt to start all videos immediately
+        this.ensureVideosPlaying();
+    }
+
+    ensureVideosPlaying() {
+        const allVideos = [...Object.values(this.videos), this.wristVideo];
+        allVideos.forEach(video => {
             if (!video) return;
-            video.playbackRate = this.playbackRate;
-            if (video.readyState >= 2) {
-                video.currentTime = this.currentTime;
+            if (video.paused && video.readyState >= 2) {
+                video.playbackRate = this.playbackRate;
+                // Don't set video.currentTime here — the seek drops readyState
+                // and causes a canplay/waiting loop. syncVideosToTime() handles drift.
                 video.play().catch(() => {});
-            } else {
-                // Video not ready — attach a one-time listener to start it when ready
-                const onReady = () => {
-                    if (this.isPlaying) {
-                        video.currentTime = this.currentTime;
-                        video.playbackRate = this.playbackRate;
-                        video.play().catch(() => {});
-                    }
-                    video.removeEventListener('canplay', onReady);
-                };
-                video.addEventListener('canplay', onReady);
             }
         });
-
-        // Also play wrist video
-        if (this.wristVideo) {
-            this.wristVideo.playbackRate = this.playbackRate;
-            if (this.wristVideo.readyState >= 2) {
-                this.wristVideo.currentTime = this.currentTime;
-                this.wristVideo.play().catch(() => {});
-            } else {
-                const onReady = () => {
-                    if (this.isPlaying) {
-                        this.wristVideo.currentTime = this.currentTime;
-                        this.wristVideo.playbackRate = this.playbackRate;
-                        this.wristVideo.play().catch(() => {});
-                    }
-                    this.wristVideo.removeEventListener('canplay', onReady);
-                };
-                this.wristVideo.addEventListener('canplay', onReady);
-            }
-        }
     }
 
     pause() {
@@ -321,12 +298,20 @@ class VizPlayer {
         this.activeTask = 'vase';
         this.summaryEl = document.getElementById('experiment-summary');
         this.conditionDescEl = document.getElementById('condition-description');
+        this.panelNoteEl = document.getElementById('viz-panel-note');
 
         // Condition descriptions
         this.conditionDescMap = {
             copilot: 'Stiffness Copilot adjusts the robot stiffness based on visual context. The ellipsoid below visualizes the predicted stiffness.',
             low: 'The robot maintains a constant low stiffness in all directions, shown as a small ellipsoid.',
             high: 'The robot maintains a constant high stiffness in all directions, shown as a large ellipsoid.'
+        };
+
+        // Panel note text per condition
+        this.panelNoteMap = {
+            copilot: 'Robot stiffness was dynamically predicted by Stiffness Copilot. A longer ellipsoid axis indicates greater stiffness along that direction.',
+            low: 'Robot stiffness was constantly low. The small sphere indicates low stiffness in all directions.',
+            high: 'Robot stiffness was constantly high. The large sphere indicates high stiffness in all directions.'
         };
 
         // Summary descriptions: condition → task → text
@@ -395,6 +380,9 @@ class VizPlayer {
         if (this.conditionDescEl) {
             const desc = this.conditionDescMap[this.activeCondition] || '';
             this.conditionDescEl.textContent = desc;
+        }
+        if (this.panelNoteEl) {
+            this.panelNoteEl.textContent = this.panelNoteMap[this.activeCondition] || '';
         }
     }
 
@@ -546,7 +534,7 @@ class VizPlayer {
         // Stiffness ellipsoid (sphere scaled by half_sizes)
         const ellipsoidGeo = new THREE.SphereGeometry(1, 32, 32);
         const ellipsoidMat = new THREE.MeshPhongMaterial({
-            color: 0x6496ff, transparent: true, opacity: 0.7, shininess: 100
+            color: 0x69f0ae, transparent: true, opacity: 0.7, shininess: 100
         });
         this.ellipsoidMesh = new THREE.Mesh(ellipsoidGeo, ellipsoidMat);
         this.ellipsoidMesh.scale.set(0, 0, 0);
@@ -840,6 +828,9 @@ class VizPlayer {
         requestAnimationFrame(() => this.animate());
 
         if (this.isPlaying) {
+            // Every frame: if a video is ready but paused, start it
+            this.ensureVideosPlaying();
+
             // Try to read time from the first ready video for accuracy
             let usedVideoTime = false;
             for (const video of Object.values(this.videos)) {
@@ -850,12 +841,20 @@ class VizPlayer {
                 }
             }
 
-            // Fallback to JS timer if no video is ready or still buffering
+            // Fallback to JS timer only if at least one video is actively playing.
+            // If no video has started yet, don't advance time — it would cause
+            // ensureVideosPlaying/syncVideosToTime to seek the video every frame,
+            // triggering an infinite canplay/waiting loop.
             if (!usedVideoTime) {
+                const anyVideoPlaying = Object.values(this.videos).some(
+                    v => v && !v.paused && v.readyState >= 2
+                );
                 const now = performance.now();
-                const delta = (now - this.lastTime) / 1000 * this.playbackRate;
+                if (anyVideoPlaying) {
+                    const delta = (now - this.lastTime) / 1000 * this.playbackRate;
+                    this.currentTime += delta;
+                }
                 this.lastTime = now;
-                this.currentTime += delta;
             }
 
             // Stop at end
