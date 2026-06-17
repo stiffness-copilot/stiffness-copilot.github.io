@@ -64,8 +64,15 @@ a:hover {
     font-size: 2.1rem;
     font-weight: 700;
     color: var(--text-primary);
-    margin-bottom: 1.25rem;
+    margin-bottom: 0.75rem;
     line-height: 1.2;
+}
+
+.venue-line {
+    margin-bottom: 1.25rem;
+    color: var(--text-light);
+    font-size: 0.95rem;
+    font-weight: 500;
 }
 
 /* Authors */
